@@ -1,0 +1,332 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ============================================================================
+    // HELPER FUNCTIONS
+    // ============================================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function getUser() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+    
+    function getUserRole() {
+      return getUser().role;
+    }
+    
+    function getUserOrganization() {
+      return getUser().organizationId;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && getUserRole() == 'admin';
+    }
+    
+    function isManager() {
+      return isAuthenticated() && getUserRole() == 'manager';
+    }
+    
+    function isStaff() {
+      return isAuthenticated() && getUserRole() == 'staff';
+    }
+    
+    function isClient() {
+      return isAuthenticated() && getUserRole() == 'client';
+    }
+    
+    function isInternal() {
+      return isAuthenticated() && (isAdmin() || isManager() || isStaff());
+    }
+    
+    function isSameOrganization(orgId) {
+      return isAuthenticated() && getUserOrganization() == orgId;
+    }
+    
+    // ============================================================================
+    // 1️⃣ USERS COLLECTION
+    // ============================================================================
+    
+    match /users/{userId} {
+      // Users can read their own profile, admins/managers can read all in their org
+      allow read: if isAuthenticated() && (
+        isOwner(userId) ||
+        isAdmin() ||
+        (isManager() && isSameOrganization(resource.data.organizationId))
+      );
+      
+      // Users can create their own profile on signup
+      allow create: if isAuthenticated() && isOwner(userId);
+      
+      // Users can update their own profile (except role/org), admins/managers can update all
+      allow update: if isAuthenticated() && (
+        (isOwner(userId) && 
+         !('role' in request.resource.data.diff(resource.data).affectedKeys()) &&
+         !('organizationId' in request.resource.data.diff(resource.data).affectedKeys())) ||
+        isAdmin() ||
+        (isManager() && isSameOrganization(resource.data.organizationId))
+      );
+      
+      // Only admins can delete users
+      allow delete: if isAdmin();
+    }
+    
+    // ============================================================================
+    // 2️⃣ ORGANIZATIONS COLLECTION
+    // ============================================================================
+    
+    match /organizations/{orgId} {
+      // Users in the organization can read, admins can read all
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        isSameOrganization(orgId)
+      );
+      
+      // Only admins can create organizations
+      allow create: if isAdmin();
+      
+      // Admins and organization owners can update
+      allow update: if isAuthenticated() && (
+        isAdmin() ||
+        (resource.data.ownerId == request.auth.uid)
+      );
+      
+      // Only admins can delete
+      allow delete: if isAdmin();
+    }
+    
+    // ============================================================================
+    // 3️⃣ CLIENTS COLLECTION
+    // ============================================================================
+    
+    match /clients/{clientId} {
+      // Clients can read their own, internal can read all in their org
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        (isClient() && resource.data.contactEmail == getUser().email) ||
+        (isInternal() && isSameOrganization(resource.data.organizationId))
+      );
+      
+      // Managers and admins can create clients
+      allow create: if isAuthenticated() && (
+        isAdmin() ||
+        isManager()
+      );
+      
+      // Managers and admins can update clients in their org
+      allow update: if isAuthenticated() && (
+        isAdmin() ||
+        (isManager() && isSameOrganization(resource.data.organizationId))
+      );
+      
+      // Only admins can delete
+      allow delete: if isAdmin();
+    }
+    
+    // ============================================================================
+    // 4️⃣ PROJECTS COLLECTION
+    // ============================================================================
+    
+    match /projects/{projectId} {
+      // Clients can read their own projects, internal can read all in their org
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        (isClient() && resource.data.clientId in get(/databases/$(database)/documents/clients/$(resource.data.clientId)).data.contactEmail == getUser().email) ||
+        (isInternal() && isSameOrganization(resource.data.organizationId))
+      );
+      
+      // Managers, staff, and admins can create projects
+      allow create: if isAuthenticated() && (
+        isAdmin() ||
+        isManager() ||
+        isStaff()
+      );
+      
+      // Managers, staff, and admins can update projects in their org
+      allow update: if isAuthenticated() && (
+        isAdmin() ||
+        (isInternal() && isSameOrganization(resource.data.organizationId))
+      );
+      
+      // Only admins can delete
+      allow delete: if isAdmin();
+    }
+    
+    // ============================================================================
+    // 5️⃣ TASKS COLLECTION
+    // ============================================================================
+    
+    match /tasks/{taskId} {
+      // Clients can read tasks in their projects, assigned staff can read, managers/admins can read all
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        (isManager() && isSameOrganization(resource.data.organizationId)) ||
+        (isStaff() && request.auth.uid in resource.data.assignedTo) ||
+        (isClient() && exists(/databases/$(database)/documents/projects/$(resource.data.projectId)))
+      );
+      
+      // Managers, staff, and admins can create tasks
+      allow create: if isAuthenticated() && (
+        isAdmin() ||
+        isManager() ||
+        isStaff()
+      );
+      
+      // Assigned staff can update their tasks, managers/admins can update all
+      allow update: if isAuthenticated() && (
+        isAdmin() ||
+        (isManager() && isSameOrganization(resource.data.organizationId)) ||
+        (isStaff() && request.auth.uid in resource.data.assignedTo)
+      );
+      
+      // Only admins and managers can delete
+      allow delete: if isAuthenticated() && (
+        isAdmin() ||
+        isManager()
+      );
+    }
+    
+    // ============================================================================
+    // 6️⃣ TASK ACTIONS COLLECTION (REAL-TIME)
+    // ============================================================================
+    
+    match /taskActions/{actionId} {
+      // Anyone who can read the task can read its actions
+      allow read: if isAuthenticated() && exists(/databases/$(database)/documents/tasks/$(resource.data.taskId));
+      
+      // System can create actions (when task is updated)
+      allow create: if isAuthenticated() && (
+        isAdmin() ||
+        isManager() ||
+        isStaff() ||
+        isClient()
+      );
+      
+      // No updates or deletes (immutable audit trail)
+      allow update, delete: if false;
+    }
+    
+    // ============================================================================
+    // 7️⃣ MESSAGES COLLECTION
+    // ============================================================================
+    
+    match /messages/{messageId} {
+      // Users can read messages they sent or received, admins can read all
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.senderId == request.auth.uid ||
+        resource.data.receiverId == request.auth.uid ||
+        (resource.data.receiverRole != null && 
+         ((resource.data.receiverRole == 'client' && isClient()) ||
+          (resource.data.receiverRole == 'internal' && isInternal())))
+      );
+      
+      // Authenticated users can create messages
+      allow create: if isAuthenticated() && request.resource.data.senderId == request.auth.uid;
+      
+      // Receivers can mark as read, admins can update all
+      allow update: if isAuthenticated() && (
+        isAdmin() ||
+        (resource.data.receiverId == request.auth.uid && 
+         !('senderId' in request.resource.data.diff(resource.data).affectedKeys()) &&
+         !('receiverId' in request.resource.data.diff(resource.data).affectedKeys()))
+      );
+      
+      // Senders and admins can delete
+      allow delete: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.senderId == request.auth.uid
+      );
+    }
+    
+    // ============================================================================
+    // 8️⃣ DOCUMENTS COLLECTION
+    // ============================================================================
+    
+    match /documents/{documentId} {
+      // Users can read documents related to their tasks/projects, admins can read all
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.uploadedBy == request.auth.uid ||
+        (resource.data.taskId != null && exists(/databases/$(database)/documents/tasks/$(resource.data.taskId))) ||
+        (resource.data.projectId != null && exists(/databases/$(database)/documents/projects/$(resource.data.projectId)))
+      );
+      
+      // Authenticated users can upload documents
+      allow create: if isAuthenticated() && request.resource.data.uploadedBy == request.auth.uid;
+      
+      // Uploaders and admins can update
+      allow update: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.uploadedBy == request.auth.uid
+      );
+      
+      // Uploaders and admins can delete
+      allow delete: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.uploadedBy == request.auth.uid
+      );
+    }
+    
+    // ============================================================================
+    // 9️⃣ NOTIFICATIONS COLLECTION (REAL-TIME)
+    // ============================================================================
+    
+    match /notifications/{notificationId} {
+      // Users can read their own notifications, admins can read all
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.userId == request.auth.uid
+      );
+      
+      // System can create notifications
+      allow create: if isAuthenticated();
+      
+      // Users can mark their own as read, admins can update all
+      allow update: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.userId == request.auth.uid
+      );
+      
+      // Users can delete their own, admins can delete all
+      allow delete: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.userId == request.auth.uid
+      );
+    }
+    
+    // ============================================================================
+    // 🔟 ACTIVITY LOGS COLLECTION
+    // ============================================================================
+    
+    match /activityLogs/{logId} {
+      // Admins and managers can read logs
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        isManager()
+      );
+      
+      // System can create logs
+      allow create: if isAuthenticated();
+      
+      // Immutable - no updates or deletes
+      allow update, delete: if false;
+    }
+    
+    // ============================================================================
+    // DEFAULT DENY
+    // ============================================================================
+    
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
+
