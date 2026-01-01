@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useCallback, memo } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +25,108 @@ import {
 import { useAppStore, Client } from "@/lib/store";
 import { Plus, Search, Pencil, Trash2, Building2, Mail, Phone, MapPin } from "lucide-react";
 import { toast } from "sonner";
+
+interface ClientFormProps {
+  formData: {
+    name: string;
+    email: string;
+    company: string;
+    phone: string;
+    address: string;
+    status: "Active" | "Pending" | "Inactive";
+  };
+  onNameChange: (value: string) => void;
+  onEmailChange: (value: string) => void;
+  onCompanyChange: (value: string) => void;
+  onPhoneChange: (value: string) => void;
+  onAddressChange: (value: string) => void;
+  onStatusChange: (value: "Active" | "Pending" | "Inactive") => void;
+}
+
+const ClientForm = memo(({
+  formData,
+  onNameChange,
+  onEmailChange,
+  onCompanyChange,
+  onPhoneChange,
+  onAddressChange,
+  onStatusChange,
+}: ClientFormProps) => (
+  <div className="grid gap-4 py-4">
+    <div className="grid sm:grid-cols-2 gap-4">
+      <div className="space-y-2">
+        <Label htmlFor="name">Contact Name *</Label>
+        <Input
+          id="name"
+          value={formData.name}
+          onChange={(e) => onNameChange(e.target.value)}
+          placeholder="John Smith"
+          autoComplete="off"
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="company">Company Name *</Label>
+        <Input
+          id="company"
+          value={formData.company}
+          onChange={(e) => onCompanyChange(e.target.value)}
+          placeholder="TechStart Inc"
+          autoComplete="off"
+        />
+      </div>
+    </div>
+    <div className="grid sm:grid-cols-2 gap-4">
+      <div className="space-y-2">
+        <Label htmlFor="email">Email *</Label>
+        <Input
+          id="email"
+          type="email"
+          value={formData.email}
+          onChange={(e) => onEmailChange(e.target.value)}
+          placeholder="john@company.com"
+          autoComplete="off"
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="phone">Phone</Label>
+        <Input
+          id="phone"
+          value={formData.phone}
+          onChange={(e) => onPhoneChange(e.target.value)}
+          placeholder="+1 555-0100"
+          autoComplete="off"
+        />
+      </div>
+    </div>
+    <div className="space-y-2">
+      <Label htmlFor="address">Address</Label>
+      <Textarea
+        id="address"
+        value={formData.address}
+        onChange={(e) => onAddressChange(e.target.value)}
+        placeholder="123 Business Ave, City, State"
+        rows={2}
+      />
+    </div>
+    <div className="space-y-2">
+      <Label htmlFor="status">Status</Label>
+      <Select
+        value={formData.status}
+        onValueChange={onStatusChange}
+      >
+        <SelectTrigger>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="Active">Active</SelectItem>
+          <SelectItem value="Pending">Pending</SelectItem>
+          <SelectItem value="Inactive">Inactive</SelectItem>
+        </SelectContent>
+      </Select>
+    </div>
+  </div>
+));
+ClientForm.displayName = "ClientForm";
 
 const AdminClients = () => {
   const { clients, addClient, updateClient, deleteClient } = useAppStore();
@@ -100,81 +202,29 @@ const AdminClients = () => {
     });
   };
 
-  const ClientForm = () => (
-    <div className="grid gap-4 py-4">
-      <div className="grid sm:grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor="name">Contact Name *</Label>
-          <Input
-            id="name"
-            value={formData.name}
-            onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
-            placeholder="John Smith"
-            autoComplete="off"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="company">Company Name *</Label>
-          <Input
-            id="company"
-            value={formData.company}
-            onChange={(e) => setFormData((prev) => ({ ...prev, company: e.target.value }))}
-            placeholder="TechStart Inc"
-            autoComplete="off"
-          />
-        </div>
-      </div>
-      <div className="grid sm:grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor="email">Email *</Label>
-          <Input
-            id="email"
-            type="email"
-            value={formData.email}
-            onChange={(e) => setFormData((prev) => ({ ...prev, email: e.target.value }))}
-            placeholder="john@company.com"
-            autoComplete="off"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="phone">Phone</Label>
-          <Input
-            id="phone"
-            value={formData.phone}
-            onChange={(e) => setFormData((prev) => ({ ...prev, phone: e.target.value }))}
-            placeholder="+1 555-0100"
-            autoComplete="off"
-          />
-        </div>
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="address">Address</Label>
-        <Textarea
-          id="address"
-          value={formData.address}
-          onChange={(e) => setFormData((prev) => ({ ...prev, address: e.target.value }))}
-          placeholder="123 Business Ave, City, State"
-          rows={2}
-        />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="status">Status</Label>
-        <Select
-          value={formData.status}
-          onValueChange={(value: "Active" | "Pending" | "Inactive") => setFormData((prev) => ({ ...prev, status: value }))}
-        >
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="Active">Active</SelectItem>
-            <SelectItem value="Pending">Pending</SelectItem>
-            <SelectItem value="Inactive">Inactive</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-    </div>
-  );
+  const handleNameChange = useCallback((value: string) => {
+    setFormData((prev) => ({ ...prev, name: value }));
+  }, []);
+
+  const handleEmailChange = useCallback((value: string) => {
+    setFormData((prev) => ({ ...prev, email: value }));
+  }, []);
+
+  const handleCompanyChange = useCallback((value: string) => {
+    setFormData((prev) => ({ ...prev, company: value }));
+  }, []);
+
+  const handlePhoneChange = useCallback((value: string) => {
+    setFormData((prev) => ({ ...prev, phone: value }));
+  }, []);
+
+  const handleAddressChange = useCallback((value: string) => {
+    setFormData((prev) => ({ ...prev, address: value }));
+  }, []);
+
+  const handleStatusChange = useCallback((value: "Active" | "Pending" | "Inactive") => {
+    setFormData((prev) => ({ ...prev, status: value }));
+  }, []);
 
   return (
     <DashboardLayout role="admin">
@@ -191,14 +241,22 @@ const AdminClients = () => {
                 Add Client
               </Button>
             </DialogTrigger>
-            <DialogContent className="sm:max-w-[500px]">
+            <DialogContent key="add-client-dialog" className="sm:max-w-[500px]">
               <DialogHeader>
                 <DialogTitle>Add New Client</DialogTitle>
                 <DialogDescription>
                   Fill in the details to add a new client account.
                 </DialogDescription>
               </DialogHeader>
-              <ClientForm />
+              <ClientForm
+                formData={formData}
+                onNameChange={handleNameChange}
+                onEmailChange={handleEmailChange}
+                onCompanyChange={handleCompanyChange}
+                onPhoneChange={handlePhoneChange}
+                onAddressChange={handleAddressChange}
+                onStatusChange={handleStatusChange}
+              />
               <DialogFooter>
                 <Button variant="outline" onClick={() => setIsAddOpen(false)}>
                   Cancel
@@ -284,14 +342,22 @@ const AdminClients = () => {
 
         {/* Edit Dialog */}
         <Dialog open={!!editClient} onOpenChange={(open) => !open && setEditClient(null)}>
-          <DialogContent className="sm:max-w-[500px]">
+          <DialogContent key="edit-client-dialog" className="sm:max-w-[500px]">
             <DialogHeader>
               <DialogTitle>Edit Client</DialogTitle>
               <DialogDescription>
                 Update the client details.
               </DialogDescription>
             </DialogHeader>
-            <ClientForm />
+            <ClientForm
+              formData={formData}
+              onNameChange={handleNameChange}
+              onEmailChange={handleEmailChange}
+              onCompanyChange={handleCompanyChange}
+              onPhoneChange={handlePhoneChange}
+              onAddressChange={handleAddressChange}
+              onStatusChange={handleStatusChange}
+            />
             <DialogFooter>
               <Button variant="outline" onClick={() => setEditClient(null)}>
                 Cancel

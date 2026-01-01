@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, memo } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -32,6 +32,117 @@ import {
 import { useAppStore, Employee } from "@/lib/store";
 import { Plus, Search, Pencil, Trash2, Mail, Phone } from "lucide-react";
 import { toast } from "sonner";
+
+interface EmployeeFormProps {
+  formData: {
+    name: string;
+    email: string;
+    role: string;
+    department: string;
+    phone: string;
+    status: "Active" | "Inactive";
+  };
+  onNameChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onEmailChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onRoleChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onPhoneChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
+  onDepartmentChange: (value: string) => void;
+  onStatusChange: (value: "Active" | "Inactive") => void;
+}
+
+const EmployeeForm = memo(({
+  formData,
+  onNameChange,
+  onEmailChange,
+  onRoleChange,
+  onPhoneChange,
+  onDepartmentChange,
+  onStatusChange,
+}: EmployeeFormProps) => (
+  <div className="grid gap-4 py-4">
+    <div className="grid sm:grid-cols-2 gap-4">
+      <div className="space-y-2">
+        <Label htmlFor="name">Full Name *</Label>
+        <Input
+          id="name"
+          value={formData.name}
+          onChange={onNameChange}
+          placeholder="John Doe"
+          autoComplete="off"
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="email">Email *</Label>
+        <Input
+          id="email"
+          type="email"
+          value={formData.email}
+          onChange={onEmailChange}
+          placeholder="john@company.com"
+          autoComplete="off"
+        />
+      </div>
+    </div>
+    <div className="grid sm:grid-cols-2 gap-4">
+      <div className="space-y-2">
+        <Label htmlFor="role">Role *</Label>
+        <Input
+          id="role"
+          value={formData.role}
+          onChange={onRoleChange}
+          placeholder="Senior Consultant"
+          autoComplete="off"
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="department">Department *</Label>
+        <Select
+          value={formData.department}
+          onValueChange={onDepartmentChange}
+        >
+          <SelectTrigger>
+            <SelectValue placeholder="Select department" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="Legal">Legal</SelectItem>
+            <SelectItem value="Finance">Finance</SelectItem>
+            <SelectItem value="Compliance">Compliance</SelectItem>
+            <SelectItem value="IT">IT</SelectItem>
+            <SelectItem value="HR">HR</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+    </div>
+    <div className="grid sm:grid-cols-2 gap-4">
+      <div className="space-y-2">
+        <Label htmlFor="phone">Phone</Label>
+        <Input
+          id="phone"
+          value={formData.phone}
+          onChange={onPhoneChange}
+          placeholder="+1 555-0100"
+          autoComplete="off"
+        />
+      </div>
+      <div className="space-y-2">
+        <Label htmlFor="status">Status</Label>
+        <Select
+          value={formData.status}
+          onValueChange={onStatusChange}
+        >
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="Active">Active</SelectItem>
+            <SelectItem value="Inactive">Inactive</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+    </div>
+  </div>
+));
+EmployeeForm.displayName = "EmployeeForm";
 
 const AdminEmployees = () => {
   const { employees, addEmployee, updateEmployee, deleteEmployee } = useAppStore();
@@ -131,91 +242,6 @@ const AdminEmployees = () => {
     setFormData((prev) => ({ ...prev, status: value }));
   }, []);
 
-  const EmployeeForm = () => (
-    <div className="grid gap-4 py-4">
-      <div className="grid sm:grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor="name">Full Name *</Label>
-          <Input
-            id="name"
-            value={formData.name}
-            onChange={handleNameChange}
-            placeholder="John Doe"
-            autoComplete="off"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="email">Email *</Label>
-          <Input
-            id="email"
-            type="email"
-            value={formData.email}
-            onChange={handleEmailChange}
-            placeholder="john@company.com"
-            autoComplete="off"
-          />
-        </div>
-      </div>
-      <div className="grid sm:grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor="role">Role *</Label>
-          <Input
-            id="role"
-            value={formData.role}
-            onChange={handleRoleChange}
-            placeholder="Senior Consultant"
-            autoComplete="off"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="department">Department *</Label>
-          <Select
-            value={formData.department}
-            onValueChange={handleDepartmentChange}
-          >
-            <SelectTrigger>
-              <SelectValue placeholder="Select department" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Legal">Legal</SelectItem>
-              <SelectItem value="Finance">Finance</SelectItem>
-              <SelectItem value="Compliance">Compliance</SelectItem>
-              <SelectItem value="IT">IT</SelectItem>
-              <SelectItem value="HR">HR</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-      <div className="grid sm:grid-cols-2 gap-4">
-        <div className="space-y-2">
-          <Label htmlFor="phone">Phone</Label>
-          <Input
-            id="phone"
-            value={formData.phone}
-            onChange={handlePhoneChange}
-            placeholder="+1 555-0100"
-            autoComplete="off"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="status">Status</Label>
-          <Select
-            value={formData.status}
-            onValueChange={handleStatusChange}
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Active">Active</SelectItem>
-              <SelectItem value="Inactive">Inactive</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-    </div>
-  );
-
   return (
     <DashboardLayout role="admin">
       <div className="space-y-6">
@@ -248,7 +274,15 @@ const AdminEmployees = () => {
                   Fill in the details to add a new team member.
                 </DialogDescription>
               </DialogHeader>
-              <EmployeeForm />
+              <EmployeeForm
+                formData={formData}
+                onNameChange={handleNameChange}
+                onEmailChange={handleEmailChange}
+                onRoleChange={handleRoleChange}
+                onPhoneChange={handlePhoneChange}
+                onDepartmentChange={handleDepartmentChange}
+                onStatusChange={handleStatusChange}
+              />
               <DialogFooter>
                 <Button variant="outline" onClick={() => setIsAddOpen(false)}>
                   Cancel
@@ -348,7 +382,15 @@ const AdminEmployees = () => {
                 Update the employee details.
               </DialogDescription>
             </DialogHeader>
-            <EmployeeForm />
+            <EmployeeForm
+              formData={formData}
+              onNameChange={handleNameChange}
+              onEmailChange={handleEmailChange}
+              onRoleChange={handleRoleChange}
+              onPhoneChange={handlePhoneChange}
+              onDepartmentChange={handleDepartmentChange}
+              onStatusChange={handleStatusChange}
+            />
             <DialogFooter>
               <Button variant="outline" onClick={() => setEditEmployee(null)}>
                 Cancel
